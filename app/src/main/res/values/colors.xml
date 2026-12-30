@@ -1,0 +1,14 @@
+<resources>
+    <color name="bg">#101010</color>
+    <color name="surface">#1C1C1C</color>
+    <color name="surface_pressed">#262626</color>
+    <color name="accent">#C6FF00</color>
+    <color name="on_accent">#101010</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_body">#EDEDED</color>
+    <color name="text_secondary">#999999</color>
+    <color name="text_hint">#666666</color>
+    <color name="border">#2A2A2A</color>
+    <color name="error">#FF6B6B</color>
+    <color name="selection">#40C6FF00</color>
+</resources>

@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+def keys = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    if (keys.storeFile) {
+        signingConfigs { release {
+            storeFile rootProject.file(keys.storeFile); storePassword keys.storePassword
+            keyAlias keys.keyAlias; keyPassword keys.keyPassword
+        } }
+    }
+    namespace 'com.hex.notepad'
+    compileSdk 35
+    defaultConfig { applicationId 'com.hex.notepad'; minSdk 24; targetSdk 34; versionCode 4; versionName '1.3' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    buildTypes { release {
+        if (keys.storeFile) signingConfig signingConfigs.release
+        minifyEnabled true; shrinkResources true
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+    } }
+}
