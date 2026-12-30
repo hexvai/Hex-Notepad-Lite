@@ -79,12 +79,13 @@ public class MainActivity extends Activity {
         View back = findViewById(R.id.back);
         back.setVisibility(home ? View.GONE : View.VISIBLE);
         back.setOnClickListener(v -> finish());
-        findViewById(R.id.newNoteFab).setOnClickListener(v -> newNote());
+        View fab = findViewById(R.id.newNoteFab);
+        fab.setVisibility(home ? View.GONE : View.VISIBLE);
+        fab.setOnClickListener(v -> newNote());
         View addFolderTop = findViewById(R.id.addFolderTop);
         addFolderTop.setVisibility(home ? View.VISIBLE : View.GONE);
         addFolderTop.setOnClickListener(v -> ask(null, null));
 
-        findViewById(R.id.searchToggle).setOnClickListener(v -> focusSearch());
         searchClear.setOnClickListener(v -> searchInput.setText(""));
         searchInput.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -96,6 +97,8 @@ public class MainActivity extends Activity {
         });
 
         ListView list = findViewById(R.id.list);
+        list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(),
+                Ui.dp(this, home ? 24 : 104));
         adapter = new BaseAdapter() {
             public int getCount() { return rows.size(); }
             public Object getItem(int i) { return rows.get(i); }
@@ -137,12 +140,6 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
-    private void focusSearch() {
-        searchInput.requestFocus();
-        searchInput.setSelection(searchInput.length());
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-    }
 
     private void reload() {
         if (dir == null) return;
@@ -228,7 +225,7 @@ public class MainActivity extends Activity {
                 addFolderRows(folders, expandFolders ? folders.size() : FOLDER_LIMIT);
             }
             emptyTitle.setText("Your notes, beautifully simple");
-            emptyText.setText("Create a folder to organise your notes,\nthen tap the pencil button to start writing.");
+            emptyText.setText("Create a folder to organise your notes,\nthen open it to start writing.");
         } else {
             if (!notes.isEmpty()) {
                 rows.add(new Header("Notes", R.drawable.ic_note, 0, false));

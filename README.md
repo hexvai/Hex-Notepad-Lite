@@ -14,7 +14,7 @@ no tracking. Notes are plain `.txt` files in the app's private storage.
 
 - Folders in a 2-column card grid with note counts, See all, and a + New Folder button in the header
 - Home shows folders only; notes open inside their folder
-- Floating lime New Note button
+- Floating lime New Note button inside folders (home shows folders only)
 - Quick Link & Key copy: a URL and a key (e.g. `16373938383837:727282828`) in a note
   get separate exact-copy rows on the note card and in the editor; keys can also be
   added/edited manually and are stored beside the note, never inside its text
