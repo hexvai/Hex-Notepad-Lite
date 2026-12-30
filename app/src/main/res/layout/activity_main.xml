@@ -66,6 +66,16 @@
             </LinearLayout>
 
             <ImageView
+                android:id="@+id/addFolderTop"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="New Folder"
+                android:padding="11dp"
+                android:src="@drawable/ic_plus" />
+
+            <ImageView
                 android:id="@+id/searchToggle"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -132,6 +142,8 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:divider="@null"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:dividerHeight="0dp"
                 android:paddingBottom="104dp"
                 android:scrollbars="none" />

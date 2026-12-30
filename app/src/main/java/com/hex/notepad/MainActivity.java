@@ -50,8 +50,6 @@ public class MainActivity extends Activity {
         FolderPair(Item a, Item b) { this.a = a; this.b = b; }
     }
 
-    private static final Object NEW_FOLDER = new Object();
-
     private interface Job { void run() throws IOException; }
 
     @Override protected void onCreate(Bundle state) {
@@ -82,6 +80,9 @@ public class MainActivity extends Activity {
         back.setVisibility(home ? View.GONE : View.VISIBLE);
         back.setOnClickListener(v -> finish());
         findViewById(R.id.newNoteFab).setOnClickListener(v -> newNote());
+        View addFolderTop = findViewById(R.id.addFolderTop);
+        addFolderTop.setVisibility(home ? View.VISIBLE : View.GONE);
+        addFolderTop.setOnClickListener(v -> ask(null, null));
 
         findViewById(R.id.searchToggle).setOnClickListener(v -> focusSearch());
         searchClear.setOnClickListener(v -> searchInput.setText(""));
@@ -99,13 +100,12 @@ public class MainActivity extends Activity {
             public int getCount() { return rows.size(); }
             public Object getItem(int i) { return rows.get(i); }
             public long getItemId(int i) { return i; }
-            public int getViewTypeCount() { return 5; }
+            public int getViewTypeCount() { return 4; }
             public int getItemViewType(int i) {
                 Object r = rows.get(i);
                 if (r instanceof Header) return 0;
                 if (r instanceof FolderPair) return 1;
                 if (r instanceof Item) return 2;
-                if (r == NEW_FOLDER) return 4;
                 return 3; // hint
             }
             public boolean isEnabled(int i) { return rows.get(i) instanceof Item; }
@@ -226,7 +226,6 @@ public class MainActivity extends Activity {
                 rows.add(new Header("Folders", R.drawable.ic_folder,
                         folders.size() > FOLDER_LIMIT ? 1 : 0, expandFolders));
                 addFolderRows(folders, expandFolders ? folders.size() : FOLDER_LIMIT);
-                rows.add(NEW_FOLDER);
             }
             emptyTitle.setText("Your notes, beautifully simple");
             emptyText.setText("Create a folder to organise your notes,\nthen tap the pencil button to start writing.");
@@ -268,11 +267,6 @@ public class MainActivity extends Activity {
                 if (h.action == 1) expandFolders = !expandFolders;
                 rebuild();
             });
-            return v;
-        }
-        if (r == NEW_FOLDER) {
-            if (v == null) v = inflater.inflate(R.layout.item_new_folder, parent, false);
-            v.setOnClickListener(x -> ask(null, null));
             return v;
         }
         if (r instanceof FolderPair) {

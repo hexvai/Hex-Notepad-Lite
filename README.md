@@ -12,7 +12,7 @@ no tracking. Notes are plain `.txt` files in the app's private storage.
 
 ## Features
 
-- Folders in a 2-column card grid with note counts, See all, and a New Folder card
+- Folders in a 2-column card grid with note counts, See all, and a + New Folder button in the header
 - Home shows folders only; notes open inside their folder
 - Floating lime New Note button
 - Quick Link & Key copy: a URL and a key (e.g. `16373938383837:727282828`) in a note
