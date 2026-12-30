@@ -12,10 +12,9 @@ import java.io.*;
 import java.util.*;
 import java.util.function.Consumer;
 
-/** Home: folders grid + recent notes. Opened with "folder": that folder's notes. */
+/** Home: folders grid only. Opened with "folder": that folder's notes. */
 public class MainActivity extends Activity {
     private static final int FOLDER_LIMIT = 4;
-    private static final int RECENT_LIMIT = 5;
 
     private String folder;
     private File dir;
@@ -23,7 +22,7 @@ public class MainActivity extends Activity {
     private List<Item> notes = new ArrayList<>();
     private final List<Object> rows = new ArrayList<>();
     private int generation;
-    private boolean expandFolders, expandRecent;
+    private boolean expandFolders;
 
     private TextView title, subtitle, emptyTitle, emptyText;
     private View empty, searchClear;
@@ -39,7 +38,7 @@ public class MainActivity extends Activity {
 
     private static final class Header {
         final String text;
-        final int icon, action; // action: 0 none, 1 folders, 2 recent
+        final int icon, action; // action: 0 none, 1 folders
         final boolean expanded;
         Header(String text, int icon, int action, boolean expanded) {
             this.text = text; this.icon = icon; this.action = action; this.expanded = expanded;
@@ -223,16 +222,11 @@ public class MainActivity extends Activity {
             emptyTitle.setText("No results");
             emptyText.setText("Nothing matches \u201C" + searchInput.getText().toString().trim() + "\u201D.");
         } else if (folder == null) {
-            if (!folders.isEmpty() || !notes.isEmpty()) {
+            if (!folders.isEmpty()) {
                 rows.add(new Header("Folders", R.drawable.ic_folder,
                         folders.size() > FOLDER_LIMIT ? 1 : 0, expandFolders));
                 addFolderRows(folders, expandFolders ? folders.size() : FOLDER_LIMIT);
                 rows.add(NEW_FOLDER);
-                rows.add(new Header("Recent Notes", R.drawable.ic_clock,
-                        notes.size() > RECENT_LIMIT ? 2 : 0, expandRecent));
-                if (notes.isEmpty()) rows.add("\u0001No notes yet. Tap the pencil button to start writing.");
-                else rows.addAll(notes.subList(0,
-                        Math.min(expandRecent ? notes.size() : RECENT_LIMIT, notes.size())));
             }
             emptyTitle.setText("Your notes, beautifully simple");
             emptyText.setText("Create a folder to organise your notes,\nthen tap the pencil button to start writing.");
@@ -246,7 +240,7 @@ public class MainActivity extends Activity {
         }
         // Empty state only when there are no notes (Home also needs no folders,
         // so the New Folder card and folder grid stay reachable).
-        boolean showEmpty = q.isEmpty() && notes.isEmpty() && (folder != null || folders.isEmpty());
+        boolean showEmpty = q.isEmpty() && (folder != null ? notes.isEmpty() : folders.isEmpty());
         if (!q.isEmpty()) showEmpty = rows.isEmpty();
         empty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
         TextView emptyAction = findViewById(R.id.emptyAction);
@@ -272,7 +266,6 @@ public class MainActivity extends Activity {
             seeAll.setText(h.expanded ? "Show less" : "See all");
             seeAll.setOnClickListener(x -> {
                 if (h.action == 1) expandFolders = !expandFolders;
-                else if (h.action == 2) expandRecent = !expandRecent;
                 rebuild();
             });
             return v;
