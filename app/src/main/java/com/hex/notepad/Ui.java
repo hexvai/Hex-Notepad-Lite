@@ -81,5 +81,14 @@ final class Ui {
         } catch (RuntimeException e) { toast(a, "Text too large to copy"); }
     }
 
+    /** Copies exactly this text (no trimming) and always confirms with "Copied". */
+    static void copyExact(Activity a, String s) {
+        ClipboardManager m = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+        try {
+            m.setPrimaryClip(ClipData.newPlainText("note", s));
+            toast(a, "Copied");
+        } catch (RuntimeException e) { toast(a, "Text too large to copy"); }
+    }
+
     static void toast(Context c, String s) { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); }
 }

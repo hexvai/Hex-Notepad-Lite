@@ -3,76 +3,183 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="16dp"
-    android:layout_marginTop="8dp"
+    android:layout_marginTop="12dp"
     android:layout_marginEnd="16dp"
     android:background="@drawable/bg_card"
-    android:gravity="center_vertical"
+    android:orientation="vertical"
     android:paddingStart="16dp"
     android:paddingTop="16dp"
     android:paddingEnd="8dp"
     android:paddingBottom="16dp">
 
-    <ImageView
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="@drawable/bg_icon_tile"
-        android:contentDescription="@null"
-        android:padding="12dp"
-        android:src="@drawable/ic_note" />
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_icon_tile"
+            android:contentDescription="@null"
+            android:padding="12dp"
+            android:src="@drawable/ic_note" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_hint"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/copy"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Copy note"
+            android:focusable="false"
+            android:padding="10dp"
+            android:src="@drawable/ic_copy" />
+
+        <ImageView
+            android:id="@+id/more"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Note options"
+            android:focusable="false"
+            android:padding="10dp"
+            android:src="@drawable/ic_more" />
+    </LinearLayout>
+
+    <!-- Quick link / key copy rows, only when detected in the note -->
+    <LinearLayout
+        android:id="@+id/quickLink"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_quick_row"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_link" />
 
         <TextView
-            android:id="@+id/name"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp"
+            android:layout_marginEnd="8dp"
+            android:text="LINK"
+            android:textColor="@color/text_hint"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/preview"
-            android:layout_width="match_parent"
+            android:id="@+id/quickLinkText"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textColor="@color/text_body"
+            android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_hint"
-            android:textSize="12sp" />
+        <ImageView
+            android:id="@+id/quickLinkCopy"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Copy link"
+            android:focusable="false"
+            android:padding="10dp"
+            android:src="@drawable/ic_copy" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/copy"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="Copy note"
-        android:focusable="false"
-        android:padding="10dp"
-        android:src="@drawable/ic_copy" />
+    <LinearLayout
+        android:id="@+id/quickKey"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_quick_row"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
 
-    <ImageView
-        android:id="@+id/more"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="Note options"
-        android:focusable="false"
-        android:padding="10dp"
-        android:src="@drawable/ic_more" />
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_key" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="KEY"
+            android:textColor="@color/text_hint"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/quickKeyText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:textColor="@color/text_body"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/quickKeyCopy"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Copy key"
+            android:focusable="false"
+            android:padding="10dp"
+            android:src="@drawable/ic_copy" />
+    </LinearLayout>
 </LinearLayout>

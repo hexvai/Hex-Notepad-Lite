@@ -12,26 +12,46 @@ import java.io.*;
 import java.util.*;
 import java.util.function.Consumer;
 
-/** Home shows folders + recent notes; opened with "folder" it shows that folder's notes. */
+/** Home: folders grid + recent notes. Opened with "folder": that folder's notes. */
 public class MainActivity extends Activity {
+    private static final int FOLDER_LIMIT = 4;
+    private static final int RECENT_LIMIT = 5;
+
     private String folder;
     private File dir;
     private List<Item> folders = new ArrayList<>();
     private List<Item> notes = new ArrayList<>();
     private final List<Object> rows = new ArrayList<>();
     private int generation;
+    private boolean expandFolders, expandRecent;
 
     private TextView title, subtitle, emptyTitle, emptyText;
-    private View searchBar, empty;
+    private View empty, searchClear;
     private EditText searchInput;
     private BaseAdapter adapter;
 
     private static final class Item {
         File file, parentDir;
-        String title, sub, preview, folderName;
+        String title, sub, preview, folderName, link, key;
         boolean isFolder;
         long modified;
     }
+
+    private static final class Header {
+        final String text;
+        final int icon, action; // action: 0 none, 1 folders, 2 recent
+        final boolean expanded;
+        Header(String text, int icon, int action, boolean expanded) {
+            this.text = text; this.icon = icon; this.action = action; this.expanded = expanded;
+        }
+    }
+
+    private static final class FolderPair {
+        final Item a, b;
+        FolderPair(Item a, Item b) { this.a = a; this.b = b; }
+    }
+
+    private static final Object NEW_FOLDER = new Object();
 
     private interface Job { void run() throws IOException; }
 
@@ -52,8 +72,8 @@ public class MainActivity extends Activity {
         empty = findViewById(R.id.empty);
         emptyTitle = findViewById(R.id.emptyTitle);
         emptyText = findViewById(R.id.emptyText);
-        searchBar = findViewById(R.id.searchBar);
         searchInput = findViewById(R.id.searchInput);
+        searchClear = findViewById(R.id.searchClear);
 
         boolean home = folder == null;
         title.setText(home ? "Hex Notepad Lite" : folder);
@@ -62,16 +82,17 @@ public class MainActivity extends Activity {
         View back = findViewById(R.id.back);
         back.setVisibility(home ? View.GONE : View.VISIBLE);
         back.setOnClickListener(v -> finish());
-        findViewById(R.id.addFolder).setVisibility(home ? View.VISIBLE : View.GONE);
-        findViewById(R.id.addFolder).setOnClickListener(v -> ask(null, null));
-        findViewById(R.id.newNote).setOnClickListener(v -> newNote());
+        findViewById(R.id.newNoteFab).setOnClickListener(v -> newNote());
 
-        findViewById(R.id.searchToggle).setOnClickListener(v -> toggleSearch());
-        findViewById(R.id.searchClear).setOnClickListener(v -> searchInput.setText(""));
+        findViewById(R.id.searchToggle).setOnClickListener(v -> focusSearch());
+        searchClear.setOnClickListener(v -> searchInput.setText(""));
         searchInput.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) { rebuild(); }
+            public void afterTextChanged(Editable s) {
+                searchClear.setVisibility(s.length() == 0 ? View.INVISIBLE : View.VISIBLE);
+                rebuild();
+            }
         });
 
         ListView list = findViewById(R.id.list);
@@ -79,21 +100,24 @@ public class MainActivity extends Activity {
             public int getCount() { return rows.size(); }
             public Object getItem(int i) { return rows.get(i); }
             public long getItemId(int i) { return i; }
-            public int getViewTypeCount() { return 4; }
+            public int getViewTypeCount() { return 5; }
             public int getItemViewType(int i) {
                 Object r = rows.get(i);
-                if (r instanceof String) return ((String) r).startsWith("\u0001") ? 3 : 0;
-                return ((Item) r).isFolder ? 1 : 2;
+                if (r instanceof Header) return 0;
+                if (r instanceof FolderPair) return 1;
+                if (r instanceof Item) return 2;
+                if (r == NEW_FOLDER) return 4;
+                return 3; // hint
             }
             public boolean isEnabled(int i) { return rows.get(i) instanceof Item; }
             public View getView(int i, View v, ViewGroup p) { return row(i, v, p); }
         };
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, i, id) -> {
-            if (!(rows.get(i) instanceof Item)) return;
-            Item it = (Item) rows.get(i);
-            if (it.isFolder) startActivity(new Intent(this, MainActivity.class).putExtra("folder", it.title));
-            else edit(it.folderName, it.title);
+            if (rows.get(i) instanceof Item) {
+                Item it = (Item) rows.get(i);
+                edit(it.folderName, it.title);
+            }
         });
         list.setOnItemLongClickListener((p, v, i, id) -> {
             if (!(rows.get(i) instanceof Item)) return false;
@@ -105,21 +129,20 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); reload(); }
 
     @Override public void onBackPressed() {
-        if (searchBar.getVisibility() == View.VISIBLE) { toggleSearch(); return; }
+        if (searchInput.length() > 0) {
+            searchInput.setText("");
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+            return;
+        }
         super.onBackPressed();
     }
 
-    private void toggleSearch() {
-        boolean show = searchBar.getVisibility() != View.VISIBLE;
-        searchBar.setVisibility(show ? View.VISIBLE : View.GONE);
+    private void focusSearch() {
+        searchInput.requestFocus();
+        searchInput.setSelection(searchInput.length());
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (show) {
-            searchInput.requestFocus();
-            imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-        } else {
-            searchInput.setText("");
-            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
-        }
+        imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
     }
 
     private void reload() {
@@ -170,7 +193,16 @@ public class MainActivity extends Activity {
         it.modified = f.lastModified();
         try { it.preview = Store.preview(f); }
         catch (IOException e) { it.preview = "Can't read this note"; }
+        it.link = QuickAccess.findLink(it.preview);
+        String manual = QuickAccess.manualKey(f);
+        it.key = manual != null ? manual : QuickAccess.findKey(it.preview);
         return it;
+    }
+
+    private void addFolderRows(List<Item> list, int limit) {
+        int n = Math.min(limit, list.size());
+        for (int i = 0; i < n; i += 2)
+            rows.add(new FolderPair(list.get(i), i + 1 < n ? list.get(i + 1) : null));
     }
 
     /** Builds the visible rows: sections on home, plain list in a folder, results while searching. */
@@ -178,76 +210,131 @@ public class MainActivity extends Activity {
         rows.clear();
         String q = searchInput.getText().toString().trim().toLowerCase(Locale.ROOT);
         if (!q.isEmpty()) {
-            List<Item> hits = new ArrayList<>();
-            for (Item it : folders) if (it.title.toLowerCase(Locale.ROOT).contains(q)) hits.add(it);
+            List<Item> hitFolders = new ArrayList<>(), hitNotes = new ArrayList<>();
+            for (Item it : folders) if (it.title.toLowerCase(Locale.ROOT).contains(q)) hitFolders.add(it);
             for (Item it : notes)
                 if (it.title.toLowerCase(Locale.ROOT).contains(q)
-                        || it.preview.toLowerCase(Locale.ROOT).contains(q)) hits.add(it);
-            if (!hits.isEmpty()) {
-                rows.add("Results");
-                rows.addAll(hits);
+                        || it.preview.toLowerCase(Locale.ROOT).contains(q)) hitNotes.add(it);
+            if (!hitFolders.isEmpty() || !hitNotes.isEmpty()) {
+                rows.add(new Header("Results", R.drawable.ic_search, 0, false));
+                addFolderRows(hitFolders, hitFolders.size());
+                rows.addAll(hitNotes);
             }
             emptyTitle.setText("No results");
             emptyText.setText("Nothing matches \u201C" + searchInput.getText().toString().trim() + "\u201D.");
         } else if (folder == null) {
             if (!folders.isEmpty() || !notes.isEmpty()) {
-                rows.add("Folders");
-                if (folders.isEmpty()) rows.add("\u0001No folders yet. Tap New Folder to create one.");
-                else rows.addAll(folders);
-                rows.add("Recent notes");
-                if (notes.isEmpty()) rows.add("\u0001No notes yet. Tap New Note to start writing.");
-                else rows.addAll(notes.subList(0, Math.min(10, notes.size())));
+                rows.add(new Header("Folders", R.drawable.ic_folder,
+                        folders.size() > FOLDER_LIMIT ? 1 : 0, expandFolders));
+                addFolderRows(folders, expandFolders ? folders.size() : FOLDER_LIMIT);
+                rows.add(NEW_FOLDER);
+                rows.add(new Header("Recent Notes", R.drawable.ic_clock,
+                        notes.size() > RECENT_LIMIT ? 2 : 0, expandRecent));
+                if (notes.isEmpty()) rows.add("\u0001No notes yet. Tap the pencil button to start writing.");
+                else rows.addAll(notes.subList(0,
+                        Math.min(expandRecent ? notes.size() : RECENT_LIMIT, notes.size())));
             }
             emptyTitle.setText("Your notes, beautifully simple");
-            emptyText.setText("Create a folder to organise your notes,\nthen tap New Note to start writing.");
+            emptyText.setText("Create a folder to organise your notes,\nthen tap the pencil button to start writing.");
         } else {
             if (!notes.isEmpty()) {
-                rows.add("Notes");
+                rows.add(new Header("Notes", R.drawable.ic_note, 0, false));
                 rows.addAll(notes);
             }
             emptyTitle.setText("No notes in " + folder);
-            emptyText.setText("Tap New Note to write your first note here.");
+            emptyText.setText("Tap the pencil button to write your first note here.");
         }
-        empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        // Empty state only when there are no notes (Home also needs no folders,
+        // so the New Folder card and folder grid stay reachable).
+        boolean showEmpty = q.isEmpty() && notes.isEmpty() && (folder != null || folders.isEmpty());
+        if (!q.isEmpty()) showEmpty = rows.isEmpty();
+        empty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+        TextView emptyAction = findViewById(R.id.emptyAction);
+        emptyAction.setVisibility(q.isEmpty() ? View.VISIBLE : View.GONE);
+        emptyAction.setText(folder == null ? "New Folder" : "New Note");
+        emptyAction.setOnClickListener(x -> {
+            if (folder == null) ask(null, name -> edit(name, null));
+            else edit(folder, null);
+        });
         adapter.notifyDataSetChanged();
     }
 
     private View row(int i, View v, ViewGroup parent) {
         Object r = rows.get(i);
         LayoutInflater inflater = LayoutInflater.from(this);
+        if (r instanceof Header) {
+            Header h = (Header) r;
+            if (v == null) v = inflater.inflate(R.layout.item_header, parent, false);
+            ((ImageView) v.findViewById(R.id.headerIcon)).setImageResource(h.icon);
+            ((TextView) v.findViewById(R.id.header)).setText(h.text);
+            TextView seeAll = v.findViewById(R.id.seeAll);
+            seeAll.setVisibility(h.action == 0 ? View.GONE : View.VISIBLE);
+            seeAll.setText(h.expanded ? "Show less" : "See all");
+            seeAll.setOnClickListener(x -> {
+                if (h.action == 1) expandFolders = !expandFolders;
+                else if (h.action == 2) expandRecent = !expandRecent;
+                rebuild();
+            });
+            return v;
+        }
+        if (r == NEW_FOLDER) {
+            if (v == null) v = inflater.inflate(R.layout.item_new_folder, parent, false);
+            v.setOnClickListener(x -> ask(null, null));
+            return v;
+        }
+        if (r instanceof FolderPair) {
+            FolderPair pair = (FolderPair) r;
+            if (v == null) v = inflater.inflate(R.layout.item_folder_grid, parent, false);
+            bindFolderCard(v.findViewById(R.id.cardA), pair.a);
+            bindFolderCard(v.findViewById(R.id.cardB), pair.b);
+            return v;
+        }
         if (r instanceof String) {
-            String s = (String) r;
-            if (s.startsWith("\u0001")) {
-                if (v == null) v = inflater.inflate(R.layout.item_hint, parent, false);
-                ((TextView) v.findViewById(R.id.hint)).setText(s.substring(1));
-            } else {
-                if (v == null) v = inflater.inflate(R.layout.item_header, parent, false);
-                ((TextView) v.findViewById(R.id.header)).setText(s);
-            }
+            if (v == null) v = inflater.inflate(R.layout.item_hint, parent, false);
+            ((TextView) v.findViewById(R.id.hint)).setText(((String) r).substring(1));
             return v;
         }
         Item it = (Item) r;
-        if (it.isFolder) {
-            if (v == null) v = inflater.inflate(R.layout.item_folder, parent, false);
-            ((TextView) v.findViewById(R.id.name)).setText(it.title);
-            ((TextView) v.findViewById(R.id.sub)).setText(it.sub);
-        } else {
-            if (v == null) v = inflater.inflate(R.layout.item_note, parent, false);
-            ((TextView) v.findViewById(R.id.name)).setText(it.title);
-            ((TextView) v.findViewById(R.id.preview))
-                    .setText(it.preview.isEmpty() ? "No preview" : it.preview);
-            String meta = Ui.modified(this, it.modified);
-            if (folder == null) meta += (meta.isEmpty() ? "" : "  ·  ") + it.folderName;
-            ((TextView) v.findViewById(R.id.meta)).setText(meta);
-            v.findViewById(R.id.copy).setOnClickListener(x -> Store.IO.execute(() -> {
-                try {
-                    String text = Store.read(it.file);
-                    runOnUiThread(() -> { if (!isDestroyed()) Ui.copy(this, text); });
-                } catch (IOException | OutOfMemoryError e) { error("Can't read this note"); }
-            }));
-        }
+        if (v == null) v = inflater.inflate(R.layout.item_note, parent, false);
+        ((TextView) v.findViewById(R.id.name)).setText(it.title);
+        ((TextView) v.findViewById(R.id.preview))
+                .setText(it.preview.isEmpty() ? "No preview" : it.preview);
+        String meta = Ui.modified(this, it.modified);
+        if (folder == null) meta += (meta.isEmpty() ? "" : "  ·  ") + it.folderName;
+        ((TextView) v.findViewById(R.id.meta)).setText(meta);
+        v.findViewById(R.id.copy).setOnClickListener(x -> Store.IO.execute(() -> {
+            try {
+                String text = Store.read(it.file);
+                runOnUiThread(() -> { if (!isDestroyed()) Ui.copy(this, text); });
+            } catch (IOException | OutOfMemoryError e) { error("Can't read this note"); }
+        }));
         v.findViewById(R.id.more).setOnClickListener(x -> menu(it));
+        bindQuick(v, R.id.quickLink, R.id.quickLinkText, R.id.quickLinkCopy, it.link);
+        bindQuick(v, R.id.quickKey, R.id.quickKeyText, R.id.quickKeyCopy, it.key);
         return v;
+    }
+
+    private void bindQuick(View card, int rowId, int textId, int copyId, String value) {
+        View rowView = card.findViewById(rowId);
+        rowView.setVisibility(value == null ? View.GONE : View.VISIBLE);
+        if (value == null) return;
+        ((TextView) card.findViewById(textId)).setText(value);
+        card.findViewById(copyId).setOnClickListener(x -> Ui.copyExact(this, value));
+    }
+
+    private void bindFolderCard(View card, Item it) {
+        if (it == null) {
+            card.setVisibility(View.INVISIBLE);
+            card.setOnClickListener(null);
+            return;
+        }
+        card.setVisibility(View.VISIBLE);
+        ((TextView) card.findViewById(R.id.name)).setText(it.title);
+        ((TextView) card.findViewById(R.id.sub)).setText(it.sub);
+        card.setOnClickListener(x -> startActivity(
+                new Intent(this, MainActivity.class).putExtra("folder", it.title)));
+        card.setOnLongClickListener(x -> { menu(it); return true; });
+        card.findViewById(R.id.more).setOnClickListener(x -> menu(it));
     }
 
     private void error(String message) {
@@ -298,7 +385,10 @@ public class MainActivity extends Activity {
                     else if (w == 2) move(it);
                     else new AlertDialog.Builder(this)
                             .setMessage("Delete \u201C" + it.title + "\u201D" + (it.isFolder ? " and all its notes?" : "?"))
-                            .setPositiveButton("Delete", (x, y) -> change(() -> Store.delete(it.file)))
+                            .setPositiveButton("Delete", (x, y) -> change(() -> {
+                                if (!it.isFolder) QuickAccess.deleteFor(it.file);
+                                Store.delete(it.file);
+                            }))
                             .setNegativeButton("Cancel", null).show();
                 }).show();
     }
@@ -316,7 +406,9 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(this).setTitle("Move to")
                             .setItems(names.toArray(new String[0]), (d, w) -> change(() -> {
                                 File to = Store.folder(root, names.get(w));
-                                Store.rename(it.file, Store.unique(to, it.title, Store.EXT, null));
+                                File target = Store.unique(to, it.title, Store.EXT, null);
+                                Store.rename(it.file, target);
+                                QuickAccess.followNote(it.file, target);
                             })).show();
                 });
             } catch (IOException e) { error("Can't list folders"); }
@@ -335,8 +427,10 @@ public class MainActivity extends Activity {
                     String[] made = new String[1];
                     change(() -> {
                         File target = Store.unique(parent, n, ext, old == null ? null : old.file);
-                        if (old != null) Store.rename(old.file, target);
-                        else if (!target.mkdir()) throw new IOException("mkdir");
+                        if (old != null) {
+                            Store.rename(old.file, target);
+                            if (!old.isFolder) QuickAccess.followNote(old.file, target);
+                        } else if (!target.mkdir()) throw new IOException("mkdir");
                         made[0] = target.getName();
                     }, () -> { if (created != null && made[0] != null) created.accept(made[0]); });
                 })

@@ -12,8 +12,12 @@ no tracking. Notes are plain `.txt` files in the app's private storage.
 
 ## Features
 
-- Folders as rounded cards with note counts
-- Recent notes on the home screen, with preview and modified date
+- Folders in a 2-column card grid with note counts, See all, and a New Folder card
+- Recent notes on the home screen, with preview, modified date and See all
+- Floating lime New Note button
+- Quick Link & Key copy: a URL and a key (e.g. `16373938383837:727282828`) in a note
+  get separate exact-copy rows on the note card and in the editor; keys can also be
+  added/edited manually and are stored beside the note, never inside its text
 - Search across folders, note titles and previews
 - Rename, delete and move notes (long-press or ⋯ menu)
 - Editor with editable title, visible auto-save status and word count

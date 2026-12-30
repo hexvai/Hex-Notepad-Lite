@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.*;
 import android.os.*;
 import android.text.*;
+import android.view.View;
 import android.widget.*;
 import java.io.*;
 
@@ -14,6 +15,7 @@ public class EditorActivity extends Activity {
     private File dir;
     private EditText title, body;
     private TextView status, words;
+    private String quickLink, quickKey, manualKey;
     private boolean loaded;
     private int edits;
     // Written only on Store.IO.
@@ -42,6 +44,14 @@ public class EditorActivity extends Activity {
         bind(R.id.share, this::share);
         bind(R.id.addCode, this::addCode);
         bind(R.id.snippets, this::snippets);
+        bind(R.id.addKey, this::editKey);
+        findViewById(R.id.quickLinkCopy).setOnClickListener(v -> {
+            if (quickLink != null) Ui.copyExact(this, quickLink);
+        });
+        findViewById(R.id.quickKeyCopy).setOnClickListener(v -> {
+            if (quickKey != null) Ui.copyExact(this, quickKey);
+        });
+        findViewById(R.id.quickKeyEdit).setOnClickListener(v -> { if (loaded) editKey(); });
         title.setEnabled(false);
         body.setEnabled(false);
 
@@ -51,7 +61,8 @@ public class EditorActivity extends Activity {
         Store.IO.execute(() -> {
             try {
                 String text = open == null ? "" : Store.read(Store.note(dir, open));
-                ui.post(() -> show(open == null ? "" : open, text, draftTitle, draft));
+                String manual = open == null ? null : QuickAccess.manualKey(Store.note(dir, open));
+                ui.post(() -> { manualKey = manual; show(open == null ? "" : open, text, draftTitle, draft); });
             } catch (IOException | RuntimeException | OutOfMemoryError e) { ui.post(this::fail); }
         });
     }
@@ -68,6 +79,7 @@ public class EditorActivity extends Activity {
         loaded = true;
         setStatus(t.isEmpty() ? "Auto-save on" : "● Saved", t.isEmpty() ? Ui.SECONDARY : Ui.ACCENT);
         updateWords();
+        refreshQuick();
         TextWatcher w = new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -75,6 +87,7 @@ public class EditorActivity extends Activity {
                 edits++;
                 setStatus("Editing…", Ui.SECONDARY);
                 updateWords();
+                refreshQuick();
                 ui.removeCallbacks(autoSave);
                 ui.postDelayed(autoSave, 800);
             }
@@ -116,6 +129,7 @@ public class EditorActivity extends Activity {
             }
             if (old != null && !old.equals(target)) {
                 Store.rename(old, target);
+                QuickAccess.followNote(old, target);
                 name = Store.title(target);
             }
             Store.write(target, text);
@@ -206,6 +220,56 @@ public class EditorActivity extends Activity {
             dialog.dismiss();
             return true;
         });
+    }
+
+    /** Shows Link/Key quick-copy rows when present; never changes the note text. */
+    private void refreshQuick() {
+        String text = body.getText().toString();
+        if (text.length() > 8000) text = text.substring(0, 8000);
+        quickLink = QuickAccess.findLink(text);
+        quickKey = manualKey != null ? manualKey : QuickAccess.findKey(text);
+        findViewById(R.id.quickLink).setVisibility(quickLink == null ? View.GONE : View.VISIBLE);
+        findViewById(R.id.quickKey).setVisibility(quickKey == null ? View.GONE : View.VISIBLE);
+        findViewById(R.id.quickSection).setVisibility(
+                quickLink == null && quickKey == null ? View.GONE : View.VISIBLE);
+        if (quickLink != null) ((TextView) findViewById(R.id.quickLinkText)).setText(quickLink);
+        if (quickKey != null) ((TextView) findViewById(R.id.quickKeyText)).setText(quickKey);
+        ((TextView) findViewById(R.id.addKey)).setText(quickKey == null ? "Add key" : "Edit key");
+    }
+
+    /** Manually add/edit the key. Stored beside the note, not inside its text. */
+    private void editKey() {
+        flush();
+        if (name == null) { Ui.toast(this, "Write something first, then add a key"); return; }
+        EditText in = Ui.dialogInput(this, "Key, e.g. 16373938383837:727282828", quickKey);
+        in.setTypeface(android.graphics.Typeface.MONOSPACE);
+        new AlertDialog.Builder(this).setTitle(quickKey == null ? "Add key" : "Edit key")
+                .setMessage("Saved with this note. The note text itself is not changed. "
+                        + "Clear the field and save to remove a manually added key.")
+                .setView(Ui.dialogWrap(this, in))
+                .setPositiveButton("Save", (d, w) -> {
+                    String value = in.getText().toString().trim();
+                    if (value.contains(" ") || value.contains("\n")) {
+                        Ui.toast(this, "Key can't contain spaces");
+                        return;
+                    }
+                    String noteName = name;
+                    Store.IO.execute(() -> {
+                        try {
+                            QuickAccess.saveManualKey(Store.note(dir, noteName), value);
+                            ui.post(() -> {
+                                if (isDestroyed()) return;
+                                manualKey = value.isEmpty() ? null : value;
+                                refreshQuick();
+                                Ui.toast(this, value.isEmpty() ? "Key removed" : "Key saved");
+                            });
+                        } catch (IOException e) {
+                            ui.post(() -> { if (!isDestroyed()) Ui.toast(this, "Couldn't save the key"); });
+                        }
+                    });
+                })
+                .setNegativeButton("Cancel", null).show();
+        in.requestFocus();
     }
 
     private void bind(int id, Runnable r) {
